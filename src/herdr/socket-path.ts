@@ -14,7 +14,10 @@ export interface SocketPathEnv {
 export interface SocketPathOptions {
   /** Bypasses resolution entirely. Wins over the environment. */
   readonly socketPath?: string | undefined;
-  /** Names a herdr session. Wins over `HERDR_SESSION`. */
+  /**
+   * Names a herdr session, as `--session` does. Wins over `HERDR_SESSION` and,
+   * like the flag, over `HERDR_SOCKET_PATH`.
+   */
   readonly session?: string | undefined;
 }
 
@@ -35,10 +38,15 @@ export function resolveSocketPath(
   options: SocketPathOptions = {},
 ): string {
   if (options.socketPath !== undefined) return options.socketPath;
+  // `herdr --session <name>` beats HERDR_SOCKET_PATH, and herdr exports that
+  // variable into every pane it starts, so an Orchestrator launched from a pane
+  // and pointed at another session would otherwise talk to the pane's own one.
   // Present-but-empty counts as set: herdr uses the value verbatim and fails to
   // connect, and a client that silently fell back to the default socket instead
   // would talk to a different instance than the CLI does.
-  if (env.HERDR_SOCKET_PATH !== undefined) return env.HERDR_SOCKET_PATH;
+  if (options.session === undefined && env.HERDR_SOCKET_PATH !== undefined) {
+    return env.HERDR_SOCKET_PATH;
+  }
 
   const session = options.session ?? env.HERDR_SESSION;
   const configDir = path.join(resolveConfigHome(env), 'herdr');
@@ -65,10 +73,16 @@ function resolveConfigHome(env: SocketPathEnv): string {
 }
 
 const VALID_SESSION_NAME = /^[A-Za-z0-9._-]+$/;
+const MAX_SESSION_NAME_BYTES = 64;
 
 function assertValidSessionName(session: string): void {
   if (session === '') {
     throw new HerdrError('session name cannot be empty');
+  }
+  if (Buffer.byteLength(session, 'utf8') > MAX_SESSION_NAME_BYTES) {
+    throw new HerdrError(
+      `session name cannot be longer than ${String(MAX_SESSION_NAME_BYTES)} bytes`,
+    );
   }
   if (session === '.' || session === '..') {
     throw new HerdrError("session name cannot be . or ..");
