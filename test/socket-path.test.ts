@@ -80,6 +80,20 @@ test('an explicit session name overrides HERDR_SESSION', () => {
   );
 });
 
+test('an explicit session overrides HERDR_SOCKET_PATH, as --session does', () => {
+  assert.equal(
+    resolveSocketPath({ HERDR_SOCKET_PATH: '/run/env.sock', HOME }, { session: 'nightly' }),
+    '/home/dev/.config/herdr/sessions/nightly/herdr.sock',
+  );
+});
+
+test('an explicit "default" session overrides HERDR_SOCKET_PATH too', () => {
+  assert.equal(
+    resolveSocketPath({ HERDR_SOCKET_PATH: '/run/env.sock', HOME }, { session: 'default' }),
+    '/home/dev/.config/herdr/herdr.sock',
+  );
+});
+
 test('an explicit socket path overrides the environment', () => {
   assert.equal(
     resolveSocketPath(
@@ -90,13 +104,13 @@ test('an explicit socket path overrides the environment', () => {
   );
 });
 
-for (const name of ['.', '..', 'has/slash', 'has space', 'sess:ion', 'café']) {
+for (const name of ['.', '..', 'has/slash', 'has space', 'sess:ion', 'café', 'a'.repeat(65)]) {
   test(`rejects the invalid session name ${JSON.stringify(name)}`, () => {
     assert.throws(() => resolveSocketPath({ HERDR_SESSION: name, HOME }), HerdrError);
   });
 }
 
-for (const name of ['nightly', 'run-1', 'run_1', 'v1.2', 'ABC123', '...', '-x']) {
+for (const name of ['nightly', 'run-1', 'run_1', 'v1.2', 'ABC123', '...', '-x', 'a'.repeat(64)]) {
   test(`accepts the valid session name ${JSON.stringify(name)}`, () => {
     assert.equal(
       resolveSocketPath({ HERDR_SESSION: name, HOME }),
